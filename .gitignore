@@ -1,0 +1,16 @@
+# Alles ist gesperrt, nur die Dateien unten kommen auf GitHub.
+# So kann das Browser-Profil in Data (mit der Discord-Anmeldung) nicht aus Versehen mitgehen.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/DiscordLite.ico
+!/Microsoft.Web.WebView2.Core.dll
+!/Microsoft.Web.WebView2.WinForms.dll
+!/WebView2Loader.dll
+!/WebView2.LICENSE.txt
+!/src/
+!/vencord/
+
+# Eigene Vencord-Einstellungen bleiben auf dem PC
+/vencord/startwerte.json

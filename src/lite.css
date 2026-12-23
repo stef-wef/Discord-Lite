@@ -1,0 +1,145 @@
+/* Discord Lite – Aussehen und Ansichten (wird in die Discord-Seite eingefügt) */
+
+/* ---------- Farben ---------- */
+:root, .theme-dark, .theme-midnight {
+  --dl-bg: #0b0d13;
+  --dl-side: #0f1219;
+  --dl-main: #12151e;
+  --dl-raised: #191d29;
+  --dl-line: rgba(255, 255, 255, .06);
+  --dl-accent: #6d7cff;
+
+  --background-primary: var(--dl-main) !important;
+  --background-secondary: var(--dl-side) !important;
+  --background-secondary-alt: var(--dl-side) !important;
+  --background-tertiary: var(--dl-bg) !important;
+  --background-floating: var(--dl-raised) !important;
+  --channeltextarea-background: var(--dl-raised) !important;
+  --chat-background-default: var(--dl-main) !important;
+  --bg-base-primary: var(--dl-main) !important;
+  --bg-base-secondary: var(--dl-side) !important;
+  --bg-base-tertiary: var(--dl-bg) !important;
+  --bg-overlay-app-frame: var(--dl-bg) !important;
+  --background-base-lowest: var(--dl-bg) !important;
+  --background-base-lower: var(--dl-side) !important;
+  --background-base-low: var(--dl-main) !important;
+  --background-surface-high: #171b26 !important;
+  --background-surface-higher: #1c2130 !important;
+  --background-surface-highest: #232a3c !important;
+  --bg-surface-raised: var(--dl-raised) !important;
+  --border-subtle: var(--dl-line) !important;
+}
+
+/* ---------- Keine Animationen, kein Blur: spart CPU, weil ohne GPU gezeichnet wird ---------- */
+*, *::before, *::after {
+  animation-duration: .001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .001ms !important;
+  backdrop-filter: none !important;
+}
+
+/* ---------- Werbung und Beiwerk ---------- */
+a[href='/store'], a[href='/shop'], a[href='/quest-home'], a[href='/discovery'],
+[data-list-item-id$='___nitro'], [data-list-item-id$='___shop'], [data-list-item-id$='___quests'],
+[class*='avatarDecoration'], [class*='profileEffects'], [class*='bannerSVGWrapper'],
+[class*='premiumIcon'], [class*='upsell'], [class*='nitro'],
+[class*='nowPlayingColumn'], [class*='activityPanel'],
+/* nur Knöpfe im Eingabefeld, damit keine Server, Kanäle oder Nachrichten verschwinden */
+[class*='channelTextArea_'] [class*='giftButton'],
+[class*='channelTextArea_'] [class*='channelAppLauncher'],
+[class*='channelTextArea_'] button[aria-label*='Geschenk'],
+[class*='channelTextArea_'] button[aria-label*='gift' i],
+[class*='channelTextArea_'] button[aria-label*='Sticker' i] {
+  display: none !important;
+}
+
+/* ---------- Formen ---------- */
+[class*='link_'][class*='wrapper_'] { border-radius: 8px !important; }
+[class*='channelTextArea_'] [class*='scrollableContainer_'] {
+  border-radius: 12px !important;
+  border: 1px solid var(--dl-line) !important;
+}
+[class*='channelTextArea_'] [class*='scrollableContainer_']:focus-within { border-color: var(--dl-accent) !important; }
+[class*='tile_'] { border-radius: 12px !important; overflow: hidden !important; }
+::selection { background: rgba(109, 124, 255, .45); }
+
+::-webkit-scrollbar { width: 8px !important; height: 8px !important; }
+::-webkit-scrollbar-thumb {
+  background: #2b3246 !important;
+  border: 2px solid transparent !important;
+  background-clip: padding-box !important;
+  border-radius: 8px !important;
+}
+::-webkit-scrollbar-thumb:hover { background-color: #46506e !important; }
+::-webkit-scrollbar-track { background: transparent !important; border: 0 !important; }
+
+/* ---------- Ansichten „Call“ und „Server“: gemeinsam ausgeblendet ---------- */
+html:is([data-dlite-mode='call'], [data-dlite-mode='server']) {
+  --custom-app-top-bar-height: 0px !important;
+}
+html:is([data-dlite-mode='call'], [data-dlite-mode='server']) :is(
+  [data-dlite-role='title-bar'],
+  [data-dlite-role='notice'],
+  [data-dlite-role='member-list'],
+  [class*='membersWrap_'],
+  [class*='toolbar_'] [class*='search_'],
+  [class*='toolbar_'] [class*='searchBar_'],
+  [class*='toolbar_'] [aria-label='Hilfe'], [class*='toolbar_'] [aria-label='Help'],
+  [class*='toolbar_'] [aria-label='Posteingang'], [class*='toolbar_'] [aria-label='Inbox'],
+  [class*='toolbar_'] [aria-label='Threads'],
+  [class*='toolbar_'] [aria-label='Angepinnte Nachrichten'], [class*='toolbar_'] [aria-label='Pinned Messages'],
+  [class*='toolbar_'] [aria-label='Benachrichtigungseinstellungen'], [class*='toolbar_'] [aria-label='Notification Settings'],
+  [class*='toolbar_'] [aria-label*='Mitgliederliste'], [class*='toolbar_'] [aria-label*='Member List']
+) {
+  display: none !important;
+}
+
+/* ---------- Call: nur Gespräch, Kameras und Streams ---------- */
+html[data-dlite-mode='call'] [data-dlite-role='sidebar'] { display: none !important; }
+html[data-dlite-mode='call'] [data-dlite-role='base-grid'] {
+  grid-template-columns: [start] 0px [guildsEnd] 0px [channelsEnd] 1fr [end] !important;
+  grid-template-rows: [top] 0px [titleBarEnd] 0px [noticeEnd] 1fr [end] !important;
+}
+html[data-dlite-mode='call'] [data-dlite-role='page'] {
+  border: 0 !important;
+  border-radius: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+}
+/* Rückfallebene, falls Discord das Raster umbaut: Seite füllt trotzdem das Fenster */
+html[data-dlite-mode='call'] [data-dlite-role='page'][data-dlite-fill] {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: 5 !important;
+  display: flex !important;
+}
+
+/* ---------- Server: schlanke TeamSpeak-Ansicht mit schwebender Hauptfläche ---------- */
+html[data-dlite-mode='server'] [data-dlite-role='base-grid'] {
+  grid-template-rows: [top] 0px [titleBarEnd] 0px [noticeEnd] 1fr [end] !important;
+}
+html[data-dlite-mode='server'] :is(
+  [data-dlite-role='server-clutter'],
+  [class*='unreadMentionsIndicatorTop_'],
+  [class*='unreadMentionsIndicatorBottom_'],
+  [class*='unreadMentionsBar_'],
+  [data-list-item-id='guildsnav___guild-discover-button'],
+  [data-list-item-id='guildsnav___app-download-button']
+) {
+  display: none !important;
+}
+html[data-dlite-mode='server'] [data-dlite-role='channels-sidebar'] {
+  border-top: 0 !important;
+  border-top-left-radius: 0 !important;
+}
+html[data-dlite-mode='server'] [data-dlite-role='guilds-rail'] { padding-top: 8px !important; }
+html[data-dlite-mode='server'] [data-dlite-role='page'] {
+  margin: 8px 8px 8px 0 !important;
+  border: 1px solid var(--dl-line) !important;
+  border-radius: 14px !important;
+  overflow: hidden !important;
+}
