@@ -12,9 +12,13 @@ Dies ist kein offizielles Produkt von Discord.
 - Läuft im Infobereich weiter, wenn das Fenster geschlossen wird
 - Vencord ist eingebaut und lässt sich im Menü „⋯“ ausschalten
 
-## Bauen und starten
+## Herunterladen
 
-Du brauchst Windows 10 oder 11 (64 Bit) mit der WebView2-Laufzeit. Der Compiler ist in Windows enthalten.
+[DiscordLite.zip herunterladen](https://github.com/stef-wef/Discord-Lite/releases/latest/download/DiscordLite.zip), ganz entpacken und `DiscordLite.exe` starten. Du brauchst Windows 10 oder 11 (64 Bit) mit der WebView2-Laufzeit. Die App ist nicht signiert, deshalb kann Windows beim ersten Start warnen.
+
+## Selbst bauen
+
+Der Compiler ist in Windows enthalten.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File src\build.ps1

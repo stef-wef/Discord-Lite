@@ -1,0 +1,36 @@
+# Baut die App bei jedem Versions-Tag (z. B. v2.1) und stellt sie als Download bereit.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bauen, verpacken, veröffentlichen
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./src/build.ps1
+          New-Item -ItemType Directory 'paket/Discord Lite' | Out-Null
+          Copy-Item DiscordLite.exe, DiscordLite.ico, *.dll, WebView2.LICENSE.txt, README.md, vencord 'paket/Discord Lite' -Recurse
+          Compress-Archive 'paket/Discord Lite' DiscordLite.zip
+          @'
+          `DiscordLite.zip` herunterladen, ganz entpacken und `DiscordLite.exe` starten. Benötigt Windows 10 oder 11 (64 Bit) mit der WebView2-Laufzeit.
+
+          Die App ist nicht signiert, deshalb kann Windows beim ersten Start warnen.
+
+          Enthält den unveränderten Web-Build von [Vencord](https://github.com/Vendicated/Vencord) (GPL-3.0). Veränderte Discord-Clients verstossen gegen die Nutzungsbedingungen von Discord, die Nutzung geschieht auf eigenes Risiko.
+          '@ | Out-File notes.md -Encoding utf8
+          # Gibt es den Release schon, wird nur die Datei ersetzt.
+          $tags = gh release list --json tagName --jq '.[].tagName'
+          if ($LASTEXITCODE -ne 0) { throw 'Releases nicht lesbar.' }
+          if ($tags -contains $env:TAG) { gh release upload $env:TAG DiscordLite.zip --clobber }
+          else { gh release create $env:TAG DiscordLite.zip --verify-tag --title "Discord Lite $env:TAG" --notes-file notes.md }
+          if ($LASTEXITCODE -ne 0) { throw 'Release fehlgeschlagen.' }
