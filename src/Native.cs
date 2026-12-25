@@ -59,6 +59,37 @@ namespace DiscordLite
             catch { }
         }
 
+        // ---------- Mit Windows starten ----------
+        private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+#if TEST
+        private const string RunName = "DiscordLite.Test";
+#else
+        private const string RunName = "DiscordLite";
+#endif
+        private static string RunCommand { get { return "\"" + System.Windows.Forms.Application.ExecutablePath + "\" --tray"; } }
+
+        public static bool Autostart
+        {
+            get
+            {
+                try
+                {
+                    using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey))
+                        return k != null && string.Equals(k.GetValue(RunName) as string, RunCommand, StringComparison.OrdinalIgnoreCase);
+                }
+                catch { return false; }
+            }
+            set
+            {
+                try
+                {
+                    using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
+                        if (value) k.SetValue(RunName, RunCommand); else k.DeleteValue(RunName, false);
+                }
+                catch { }
+            }
+        }
+
         // ---------- Speicher des eigenen Prozessbaums ----------
         [StructLayout(LayoutKind.Sequential)]
         private struct MEMORY_COUNTERS

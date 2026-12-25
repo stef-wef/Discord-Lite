@@ -9,6 +9,9 @@ Dies ist kein offizielles Produkt von Discord.
 - Tabs für **Call**, **Server** und **Alles** (Alt+1, Alt+2, Alt+3)
 - Tastenkürzel für Mikro (Strg+Umschalt+M) und Ton (Strg+Umschalt+D)
 - RAM-Anzeige, die bei hohem Verbrauch im Leerlauf neu lädt, aber nie während eines Calls
+- Gibt im Leerlauf ungenutzten Speicher frei
+- Schlafmodus (im Menü, anfangs aus): entlädt Discord nach 10 Minuten im Hintergrund, nie im Call. Solange Discord schläft, kommen keine Mitteilungen
+- Kann mit Windows im Hintergrund starten (im Menü, anfangs aus)
 - Läuft im Infobereich weiter, wenn das Fenster geschlossen wird
 - Vencord ist eingebaut und lässt sich im Menü „⋯“ ausschalten
 
@@ -33,6 +36,8 @@ Die App legt die Discord-Anmeldung im Ordner `Data` ab. Gib diesen Ordner nie we
 ## Hinweis zu Vencord
 
 Veränderte Discord-Clients verstossen gegen die Nutzungsbedingungen von Discord. Die Nutzung geschieht auf eigenes Risiko. Die Plugins FakeNitro und WebScreenShare sind beim ersten Start ausgeschaltet.
+
+Damit Übersetzen, Online-Themes und Abzeichen funktionieren, erlaubt die App bei eingeschaltetem Vencord zusätzliche Adressen (Liste in `src/VencordNet.cs`), die Discord sonst sperrt. Fremde Skripte bleiben gesperrt.
 
 ## Fremde Bestandteile
 

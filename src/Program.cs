@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Discord Lite")]
 [assembly: AssemblyProduct("Discord Lite")]
-[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.2.0.0")]
 
 namespace DiscordLite
 {
@@ -19,7 +19,7 @@ namespace DiscordLite
 #endif
 
         [STAThread]
-        private static void Main()
+        private static void Main(string[] args)
         {
             int showMessage = Native.RegisterWindowMessage(InstanceName + ".Show");
             bool first;
@@ -39,7 +39,7 @@ namespace DiscordLite
                 if (!CloseOldVersion()) return;
                 try { System.IO.File.Delete(Application.ExecutablePath + ".alt"); } catch { } // Rest vom letzten Update
 #endif
-                Application.Run(new MainForm(showMessage));
+                Application.Run(new MainForm(showMessage, Array.IndexOf(args, "--tray") >= 0));
             }
         }
 

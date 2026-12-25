@@ -23,6 +23,11 @@ namespace DiscordLite
         private const int HotkeyMute = 1, HotkeyDeafen = 2;
         private const long MB = 1024 * 1024;
         private const long RamGuardLimit = 1500 * MB;
+#if TEST
+        private static readonly TimeSpan SleepAfter = TimeSpan.FromSeconds(15);
+#else
+        private static readonly TimeSpan SleepAfter = TimeSpan.FromMinutes(10);
+#endif
 
         private readonly Settings settings;
         private readonly TitleBar bar;
@@ -34,13 +39,14 @@ namespace DiscordLite
 
         private WebView2 web;
         private string scriptId, vencordId, lastMode = "server";
-        private bool ready, exiting, restoring, lowMemory, hotkeysFailed;
+        private bool ready, exiting, restoring, lowMemory, hotkeysFailed, sleeping, blockedHosts;
+        private string wakeUrl;
         private int unread = -1, crashes;
         private FormWindowState lastState = FormWindowState.Normal;
         private Size normalSize;
-        private DateTime lastReload = DateTime.UtcNow, lastTrim = DateTime.UtcNow, inactiveSince = DateTime.MaxValue, trimAfterLoad = DateTime.MaxValue, lastCrash;
+        private DateTime lastReload = DateTime.UtcNow, lastTrim = DateTime.UtcNow, inactiveSince = DateTime.MaxValue, trimAfterLoad = DateTime.MaxValue, hiddenSince = DateTime.MaxValue, lastCrash;
 
-        public MainForm(int showMessage)
+        public MainForm(int showMessage, bool startHidden)
         {
             this.showMessage = showMessage;
             string dir = AppDomain.CurrentDomain.BaseDirectory;
@@ -61,6 +67,7 @@ namespace DiscordLite
 
             RestoreBounds(scale);
             TopMost = settings.TopMost;
+            if (startHidden) { WindowState = lastState = FormWindowState.Minimized; }
 
             bar = new TitleBar(scale, iconFile);
             bar.Mode = settings.Mode;
@@ -90,7 +97,7 @@ namespace DiscordLite
             retryTimer.Interval = 5000;
             retryTimer.Tick += delegate { retryTimer.Stop(); if (ready) web.CoreWebView2.Navigate(StartUrl); };
 
-            Load += async delegate { ApplyHotkeys(); ramTimer.Start(); await StartWebAsync(); };
+            Load += async delegate { ApplyHotkeys(); ramTimer.Start(); if (startHidden) BeginInvoke(new Action(HideToTray)); await StartWebAsync(); };
             Activated += delegate { inactiveSince = DateTime.MaxValue; };
             Deactivate += delegate { inactiveSince = DateTime.UtcNow; };
             FormClosing += OnClosing;
@@ -250,8 +257,7 @@ namespace DiscordLite
             if (!exiting && settings.CloseToTray && e.CloseReason == CloseReason.UserClosing)
             {
                 e.Cancel = true;
-                Hide();
-                SetLowMemory(true);
+                HideToTray();
                 return;
             }
             exiting = true;
@@ -259,6 +265,12 @@ namespace DiscordLite
             retryTimer.Stop();
             tray.Visible = false;
             tray.Dispose();
+        }
+
+        private void HideToTray()
+        {
+            Hide();
+            SetLowMemory(true);
         }
 
         private void RememberWindow()
@@ -302,10 +314,13 @@ namespace DiscordLite
             ToolStripMenuItem top = AddItem(m, "Immer im Vordergrund", delegate { settings.TopMost = !settings.TopMost; TopMost = settings.TopMost; });
             ToolStripMenuItem keys = AddItem(m, "", delegate { settings.Hotkeys = !settings.Hotkeys; ApplyHotkeys(); });
             ToolStripMenuItem closeTray = AddItem(m, "Beim Schließen im Hintergrund weiterlaufen", delegate { settings.CloseToTray = !settings.CloseToTray; });
+            ToolStripMenuItem autostart = AddItem(m, "Mit Windows starten (im Hintergrund)", delegate { Native.Autostart = !Native.Autostart; });
+            ToolStripMenuItem sleep = AddItem(m, "Schlafmodus: nach 10 Min. im Hintergrund entladen (keine Mitteilungen)", delegate { settings.Sleep = !settings.Sleep; });
             ToolStripMenuItem guard = AddItem(m, "RAM-Schutz: ab 1,5 GB neu laden (nie im Call)", delegate { settings.RamGuard = !settings.RamGuard; });
             ToolStripMenuItem vencord = AddItem(m, "Vencord (nach „Neu laden“)", delegate { settings.Vencord = !settings.Vencord; InstallScript(); });
             ToolStripMenuItem gpu = AddItem(m, "Hardware-Beschleunigung (nach Neustart)", delegate { settings.HardwareAcceleration = !settings.HardwareAcceleration; });
             m.Items.Add(new ToolStripSeparator());
+            AddItem(m, "Version " + Assembly.GetExecutingAssembly().GetName().Version.ToString(2), delegate { }).Enabled = false;
             AddItem(m, "Neu laden", delegate { Reload(); });
             AddItem(m, "Beenden", delegate { Quit(); });
 
@@ -322,6 +337,8 @@ namespace DiscordLite
                     : "Globale Tasten: Strg+Umschalt+M (Mikro) / D (Ton)";
                 closeTray.Checked = settings.CloseToTray;
                 guard.Checked = settings.RamGuard;
+                autostart.Checked = Native.Autostart;
+                sleep.Checked = settings.Sleep;
                 call.Enabled = bar.InCall;
                 vencord.Checked = settings.Vencord;
                 gpu.Checked = settings.HardwareAcceleration;
@@ -376,7 +393,7 @@ namespace DiscordLite
 
         private void Reload()
         {
-            if (!ready) return;
+            if (!ready || sleeping) return;
             lastReload = DateTime.UtcNow;
             web.CoreWebView2.Reload();
         }
@@ -387,8 +404,9 @@ namespace DiscordLite
         {
             if (lowMemory == low) return;
             lowMemory = low;
+            hiddenSince = low ? DateTime.UtcNow : DateTime.MaxValue;
             ApplyMemoryLevel();
-            if (low) Trim();
+            if (low) CleanUp(); else WakeUp();
         }
 
         private void ApplyMemoryLevel()
@@ -408,6 +426,49 @@ namespace DiscordLite
             try { Native.TrimMemory(); } catch { }
         }
 
+        /// <summary>Lässt Discord unbenutzte Objekte wirklich freigeben und lagert danach den Rest aus.</summary>
+        private async void CleanUp()
+        {
+            lastTrim = DateTime.UtcNow;
+            await CollectGarbageAsync();
+            Trim();
+        }
+
+        private async Task CollectGarbageAsync()
+        {
+            if (!ready) return;
+            try { await web.CoreWebView2.CallDevToolsProtocolMethodAsync("HeapProfiler.collectGarbage", "{}"); } catch { }
+        }
+
+        /// <summary>Im Call oder solange etwas zu hören ist, darf die Seite nie neu laden oder schlafen.</summary>
+        private bool Busy
+        {
+            get
+            {
+                if (bar.InCall) return true;
+                try { return ready && web.CoreWebView2.IsDocumentPlayingAudio; } catch { return true; }
+            }
+        }
+
+        private void FallAsleep()
+        {
+            wakeUrl = IsDiscord(web.CoreWebView2.Source) ? web.CoreWebView2.Source : StartUrl;
+            sleeping = true;
+            retryTimer.Stop();
+            status.Text = "Discord wird geladen …";
+            status.Visible = true;
+            status.BringToFront();
+            web.CoreWebView2.Navigate("about:blank");
+        }
+
+        private void WakeUp()
+        {
+            if (!sleeping) return;
+            sleeping = false;
+            lastReload = DateTime.UtcNow;
+            if (ready) web.CoreWebView2.Navigate(wakeUrl);
+        }
+
         /// <summary>Gibt wirklich Speicher frei, statt ihn nur auszulagern: Neuladen, im Call stattdessen Caches leeren.</summary>
         private async void FreeMemory()
         {
@@ -415,6 +476,7 @@ namespace DiscordLite
             if (lowMemory) return;
             lowMemory = true;
             ApplyMemoryLevel();
+            await CollectGarbageAsync();
             await Task.Delay(3000);
             if (WindowState == FormWindowState.Minimized || !Visible) return;
             lowMemory = false;
@@ -429,10 +491,12 @@ namespace DiscordLite
             bool idle = lowMemory || now - inactiveSince > TimeSpan.FromMinutes(1);
 
             // Einmal nach dem Laden: was nur zum Start gebraucht wurde, muss nicht im RAM bleiben
-            if (now > trimAfterLoad) { trimAfterLoad = DateTime.MaxValue; Trim(); }
-            if (idle && now - lastTrim > TimeSpan.FromMinutes(5)) Trim();
-            if (settings.RamGuard && idle && !bar.InCall && committed > RamGuardLimit && now - lastReload > TimeSpan.FromMinutes(15)) Reload();
+            if (now > trimAfterLoad) { trimAfterLoad = DateTime.MaxValue; CleanUp(); }
+            if (idle && now - lastTrim > TimeSpan.FromMinutes(5)) { if (bar.InCall) Trim(); else CleanUp(); }
+            if (settings.Sleep && ready && !sleeping && lowMemory && now > hiddenSince && now - hiddenSince > SleepAfter && !Busy) { FallAsleep(); return; }
+            if (settings.RamGuard && idle && !Busy && committed > RamGuardLimit && now - lastReload > TimeSpan.FromMinutes(15)) Reload();
 
+            bar.RamDetail = "Insgesamt angefordert: " + (committed / MB) + " MB";
             string text = (physical / MB) + " MB";
             Color color = physical < 450 * MB ? Theme.Green : physical < 800 * MB ? Theme.Amber : Theme.Red;
             if (Visible && (bar.RamText != text || bar.RamColor != color))
@@ -447,11 +511,11 @@ namespace DiscordLite
 
         private async Task StartWebAsync()
         {
-            ready = false;
+            ready = sleeping = false;
             scriptId = vencordId = null;
             string args =
 #if TEST
-                "--remote-debugging-port=9333 " +
+                "--remote-debugging-port=9333 " + Environment.GetEnvironmentVariable("DLITE_TEST_ARGS") + " " +
 #endif
                 (settings.HardwareAcceleration ? "" : "--disable-gpu --disable-gpu-compositing ") +
                 "--enable-low-end-device-mode " +
@@ -462,7 +526,11 @@ namespace DiscordLite
                 "--disable-component-update --disable-domain-reliability --disable-breakpad --no-pings " +
                 "--autoplay-policy=no-user-gesture-required " +
                 "--disable-features=MediaRouter,HardwareMediaKeyHandling,Translate,OptimizationHints,msEdgeSidebarV2," +
-                "AutofillServerCommunication,InterestFeedContentSuggestions,BackForwardCache,Prerender2";
+                "AutofillServerCommunication,InterestFeedContentSuggestions,BackForwardCache,Prerender2,SpareRendererForSitePerProcess"
+#if TEST
+                + Environment.GetEnvironmentVariable("DLITE_TEST_DISABLE")
+#endif
+                ;
 
             string data = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data");
             for (int attempt = 1; ; attempt++)
@@ -502,6 +570,8 @@ namespace DiscordLite
             core.DocumentTitleChanged += delegate { UpdateTitle(core.DocumentTitle); };
             core.ProcessFailed += OnProcessFailed;
             core.NavigationCompleted += OnNavigated;
+            VencordNet.Attach(core);
+            blockedHosts = true;
             web.ZoomFactor = settings.Zoom;
             web.ZoomFactorChanged += delegate { settings.Zoom = web.ZoomFactor; };
 
@@ -533,6 +603,10 @@ namespace DiscordLite
         /// <summary>Offizielle Web-Version von Vencord aus dem Ordner „vencord“; läuft nur auf discord.com selbst, nicht in eingebetteten Seiten.</summary>
         private async Task InstallVencordAsync(CoreWebView2 core)
         {
+            if (blockedHosts == settings.Vencord)
+            {
+                try { await VencordNet.SetEnabledAsync(core, settings.Vencord); blockedHosts = !settings.Vencord; } catch { }
+            }
             if (!settings.Vencord)
             {
                 if (vencordId != null) core.RemoveScriptToExecuteOnDocumentCreated(vencordId);
@@ -610,6 +684,8 @@ namespace DiscordLite
 
         private void OnNavigated(object sender, CoreWebView2NavigationCompletedEventArgs e)
         {
+            if (sleeping) { CleanUp(); return; }
+            if (web.CoreWebView2.Source == "about:blank") return; // gerade aufgeweckt, Discord kommt gleich
             if (e.IsSuccess || e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled)
             {
                 status.Visible = false;
@@ -652,6 +728,7 @@ namespace DiscordLite
 
         private void UpdateTitle(string title)
         {
+            if (sleeping) return; // Zahl der Erwähnungen bleibt stehen
             Match m = Regex.Match(title ?? "", @"^\s*(?:\((\d+)\)|•)?\s*(?:Discord\s*(?:\|\s*)?)?(.*)$");
             int count = 0;
             if (m.Groups[1].Success) int.TryParse(m.Groups[1].Value, out count);

@@ -54,7 +54,7 @@ namespace DiscordLite
 
         public string Mode = "server";
         public string Caption = "";
-        public string RamText = "– MB";
+        public string RamText = "– MB", RamDetail = "";
         public Color RamColor = Theme.Green;
         public bool InCall;
         public bool Maximized;
@@ -156,8 +156,8 @@ namespace DiscordLite
             {
                 x -= rw + S(8);
                 Add("ram", null, RamText, InCall
-                    ? "RAM-Verbrauch. Klick: Speicher freigeben, ohne den Call zu trennen"
-                    : "RAM-Verbrauch. Klick: Discord neu laden und Speicher freigeben", x, py, rw, pill);
+                    ? "RAM gerade in Benutzung. Klick: Speicher freigeben, ohne den Call zu trennen"
+                    : "RAM gerade in Benutzung. Klick: Discord neu laden und Speicher freigeben", x, py, rw, pill);
             }
             captionArea = Rectangle.FromLTRB(segment.Right + S(14), 0, x - S(10), h);
             Invalidate();
@@ -176,7 +176,7 @@ namespace DiscordLite
             if (hover == id) return;
             hover = id;
             string text = null;
-            foreach (Item i in items) if (i.Id == id) text = i.Tip;
+            foreach (Item i in items) if (i.Id == id) text = i.Id == "ram" && RamDetail.Length > 0 ? i.Tip + "\n" + RamDetail : i.Tip;
             tip.SetToolTip(this, text);
             Invalidate();
         }

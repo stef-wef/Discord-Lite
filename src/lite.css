@@ -139,6 +139,9 @@ html[data-dlite-mode='server'] [data-dlite-role='channels-sidebar'] {
 html[data-dlite-mode='server'] [data-dlite-role='guilds-rail'] { padding-top: 8px !important; }
 html[data-dlite-mode='server'] [data-dlite-role='page'] {
   margin: 8px 8px 8px 0 !important;
+  /* Discord gibt der Fläche 100 %: ohne Abzug des Randes wären rechts und unten 8 px abgeschnitten */
+  width: calc(100% - 8px) !important;
+  height: calc(100% - 16px) !important;
   border: 1px solid var(--dl-line) !important;
   border-radius: 14px !important;
   overflow: hidden !important;

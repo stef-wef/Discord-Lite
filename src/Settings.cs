@@ -17,6 +17,7 @@ namespace DiscordLite
         public bool RamGuard = true;
         public bool HardwareAcceleration = false;
         public bool Vencord = true;
+        public bool Sleep = false;
         public double Zoom = 1.0;
 
         private readonly string path;
@@ -52,6 +53,7 @@ namespace DiscordLite
             ReadBool(v, "CloseToTray", ref CloseToTray);
             ReadBool(v, "RamGuard", ref RamGuard);
             ReadBool(v, "Vencord", ref Vencord);
+            ReadBool(v, "Sleep", ref Sleep);
             ReadBool(v, "HardwareAcceleration", ref HardwareAcceleration);
         }
 
@@ -75,6 +77,7 @@ namespace DiscordLite
                     "CloseToTray=" + CloseToTray,
                     "RamGuard=" + RamGuard,
                     "Vencord=" + Vencord,
+                    "Sleep=" + Sleep,
                     "HardwareAcceleration=" + HardwareAcceleration,
                     "Zoom=" + Zoom.ToString("0.###", CultureInfo.InvariantCulture)
                 });

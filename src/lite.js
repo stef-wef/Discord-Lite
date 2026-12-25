@@ -119,9 +119,14 @@
     return document.querySelector("[class*='panels_'] button[aria-label='Verbindung trennen'], [class*='panels_'] button[aria-label='Disconnect']");
   }
 
+  // Kanalname unter "Sprachchat verbunden": gibt es nur im Call, in jeder Sprache
+  function callLink() {
+    return document.querySelector("[class*='panels_'] a[href*='/channels/']");
+  }
+
   var lastState = '';
   function report() {
-    var state = 'voice:' + (audioButtons().length ? 1 : 0) + (hangupButton() ? 1 : 0);
+    var state = 'voice:' + (audioButtons().length ? 1 : 0) + (hangupButton() || callLink() ? 1 : 0);
     if (state !== lastState) { lastState = state; post(state); }
   }
 
@@ -131,9 +136,8 @@
       ensureBase();
       try { sync(); } catch (e) { }
     },
-    // Der Kanalname unter "Sprachchat verbunden" ist ein Link zum laufenden Call
     showCall: function () {
-      var link = document.querySelector("[class*='panels_'] a[href*='/channels/']");
+      var link = callLink();
       if (link && link.getAttribute('href') !== location.pathname) link.click();
     },
     cmd: function (name) {
