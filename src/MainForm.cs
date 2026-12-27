@@ -41,6 +41,10 @@ namespace DiscordLite
         private string scriptId, vencordId, lastMode = "server";
         private bool ready, exiting, restoring, lowMemory, hotkeysFailed, sleeping, blockedHosts;
         private string wakeUrl;
+        private readonly GameDetector games;
+        private readonly Timer gameTimer = new Timer();
+        private Game game;
+        private bool searching;
         private int unread = -1, crashes;
         private FormWindowState lastState = FormWindowState.Normal;
         private Size normalSize;
@@ -51,6 +55,8 @@ namespace DiscordLite
             this.showMessage = showMessage;
             string dir = AppDomain.CurrentDomain.BaseDirectory;
             settings = new Settings(Path.Combine(dir, "settings.ini"));
+
+            games = new GameDetector(Path.Combine(dir, "Data", "spiele.txt"));
 
             float scale;
             using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) scale = g.DpiX / 96f;
@@ -94,10 +100,12 @@ namespace DiscordLite
 
             ramTimer.Interval = 4000;
             ramTimer.Tick += delegate { OnRamTick(); };
+            gameTimer.Interval = 10000;
+            gameTimer.Tick += delegate { FindGame(); };
             retryTimer.Interval = 5000;
             retryTimer.Tick += delegate { retryTimer.Stop(); if (ready) web.CoreWebView2.Navigate(StartUrl); };
 
-            Load += async delegate { ApplyHotkeys(); ramTimer.Start(); if (startHidden) BeginInvoke(new Action(HideToTray)); await StartWebAsync(); };
+            Load += async delegate { ApplyHotkeys(); ramTimer.Start(); gameTimer.Start(); if (startHidden) BeginInvoke(new Action(HideToTray)); await StartWebAsync(); };
             Activated += delegate { inactiveSince = DateTime.MaxValue; };
             Deactivate += delegate { inactiveSince = DateTime.UtcNow; };
             FormClosing += OnClosing;
@@ -262,6 +270,7 @@ namespace DiscordLite
             }
             exiting = true;
             ramTimer.Stop();
+            gameTimer.Stop();
             retryTimer.Stop();
             tray.Visible = false;
             tray.Dispose();
@@ -314,6 +323,7 @@ namespace DiscordLite
             ToolStripMenuItem top = AddItem(m, "Immer im Vordergrund", delegate { settings.TopMost = !settings.TopMost; TopMost = settings.TopMost; });
             ToolStripMenuItem keys = AddItem(m, "", delegate { settings.Hotkeys = !settings.Hotkeys; ApplyHotkeys(); });
             ToolStripMenuItem closeTray = AddItem(m, "Beim Schließen im Hintergrund weiterlaufen", delegate { settings.CloseToTray = !settings.CloseToTray; });
+            ToolStripMenuItem showGame = AddItem(m, "Gespieltes Spiel anzeigen (braucht Vencord)", delegate { settings.ShowGame = !settings.ShowGame; FindGame(); });
             ToolStripMenuItem autostart = AddItem(m, "Mit Windows starten (im Hintergrund)", delegate { Native.Autostart = !Native.Autostart; });
             ToolStripMenuItem sleep = AddItem(m, "Schlafmodus: nach 10 Min. im Hintergrund entladen (keine Mitteilungen)", delegate { settings.Sleep = !settings.Sleep; });
             ToolStripMenuItem guard = AddItem(m, "RAM-Schutz: ab 1,5 GB neu laden (nie im Call)", delegate { settings.RamGuard = !settings.RamGuard; });
@@ -337,6 +347,7 @@ namespace DiscordLite
                     : "Globale Tasten: Strg+Umschalt+M (Mikro) / D (Ton)";
                 closeTray.Checked = settings.CloseToTray;
                 guard.Checked = settings.RamGuard;
+                showGame.Checked = settings.ShowGame;
                 autostart.Checked = Native.Autostart;
                 sleep.Checked = settings.Sleep;
                 call.Enabled = bar.InCall;
@@ -396,6 +407,27 @@ namespace DiscordLite
             if (!ready || sleeping) return;
             lastReload = DateTime.UtcNow;
             web.CoreWebView2.Reload();
+        }
+
+        // ------------------------------------------------------------------ Spiel
+
+        private async void FindGame()
+        {
+            if (searching || !ready || sleeping) return;
+            searching = true;
+            try
+            {
+                Game found = settings.ShowGame && settings.Vencord ? await games.FindAsync() : null;
+                if ((found == null ? null : found.Id + found.Pid) != (game == null ? null : game.Id + game.Pid)) { game = found; SendGame(); }
+            }
+            catch { }
+            finally { searching = false; }
+        }
+
+        private void SendGame()
+        {
+            Run("window.__dlite && window.__dlite.game(" + (game == null ? "null" :
+                "{id:" + JsString(game.Id) + ",name:" + JsString(game.Name) + ",pid:" + game.Pid + ",start:" + game.StartMs + "}") + ")");
         }
 
         // ------------------------------------------------------------------ Speicher
@@ -690,6 +722,7 @@ namespace DiscordLite
             {
                 status.Visible = false;
                 trimAfterLoad = DateTime.UtcNow.AddSeconds(20);
+                if (game != null) SendGame(); // nach dem Neuladen weiss die Seite nichts mehr davon
                 return;
             }
             status.Text = "Keine Verbindung zu Discord.\nNeuer Versuch in wenigen Sekunden …";

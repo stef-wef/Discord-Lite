@@ -90,6 +90,72 @@ namespace DiscordLite
             }
         }
 
+        // ---------- Laufende Programme für die Spielerkennung: nur Name, Pfad, Startzeit, kein Zugriff auf den Speicher ----------
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern bool QueryFullProcessImageNameW(IntPtr h, uint flags, System.Text.StringBuilder path, ref uint size);
+        [DllImport("kernel32.dll")] private static extern bool GetProcessTimes(IntPtr h, out long created, out long exited, out long kernel, out long user);
+        [DllImport("ntdll.dll")] private static extern int NtQueryInformationProcess(IntPtr h, int info, IntPtr buffer, int size, out int needed);
+
+        public static List<KeyValuePair<uint, string>> Processes()
+        {
+            List<KeyValuePair<uint, string>> result = new List<KeyValuePair<uint, string>>();
+            IntPtr snap = CreateToolhelp32Snapshot(2, 0);
+            if (snap == new IntPtr(-1)) return result;
+            try
+            {
+                PROCESSENTRY32 e = new PROCESSENTRY32();
+                e.dwSize = (uint)Marshal.SizeOf(typeof(PROCESSENTRY32));
+                for (bool ok = Process32FirstW(snap, ref e); ok; ok = Process32NextW(snap, ref e))
+                    result.Add(new KeyValuePair<uint, string>(e.th32ProcessID, e.szExeFile.ToLowerInvariant()));
+            }
+            finally { CloseHandle(snap); }
+            return result;
+        }
+
+        public static string ProcessPath(uint pid)
+        {
+            IntPtr h = OpenProcess(0x1000, false, pid);
+            if (h == IntPtr.Zero) return null;
+            try
+            {
+                System.Text.StringBuilder s = new System.Text.StringBuilder(1024);
+                uint size = 1024;
+                return QueryFullProcessImageNameW(h, 0, s, ref size) ? s.ToString() : null;
+            }
+            finally { CloseHandle(h); }
+        }
+
+        public static long StartTimeMs(uint pid)
+        {
+            DateTime start = DateTime.UtcNow;
+            IntPtr h = OpenProcess(0x1000, false, pid);
+            if (h != IntPtr.Zero)
+            {
+                long created, exited, kernel, user;
+                if (GetProcessTimes(h, out created, out exited, out kernel, out user)) start = DateTime.FromFileTimeUtc(created);
+                CloseHandle(h);
+            }
+            return (long)(start - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+        }
+
+        /// <summary>Nur für Spiele wie Minecraft, die Discord an den Startargumenten erkennt.</summary>
+        public static string CommandLine(uint pid)
+        {
+            IntPtr h = OpenProcess(0x1000, false, pid), buffer = IntPtr.Zero;
+            if (h == IntPtr.Zero) return null;
+            try
+            {
+                int size;
+                NtQueryInformationProcess(h, 60, IntPtr.Zero, 0, out size);
+                if (size <= 0 || size > 1 << 20) return null;
+                buffer = Marshal.AllocHGlobal(size);
+                if (NtQueryInformationProcess(h, 60, buffer, size, out size) != 0) return null;
+                int bytes = (ushort)Marshal.ReadInt16(buffer);
+                IntPtr text = Marshal.ReadIntPtr(buffer, IntPtr.Size);
+                return text == IntPtr.Zero ? null : Marshal.PtrToStringUni(text, bytes / 2);
+            }
+            finally { if (buffer != IntPtr.Zero) Marshal.FreeHGlobal(buffer); CloseHandle(h); }
+        }
+
         // ---------- Speicher des eigenen Prozessbaums ----------
         [StructLayout(LayoutKind.Sequential)]
         private struct MEMORY_COUNTERS

@@ -11,6 +11,7 @@ Dies ist kein offizielles Produkt von Discord.
 - RAM-Anzeige, die bei hohem Verbrauch im Leerlauf neu lädt, aber nie während eines Calls
 - Gibt im Leerlauf ungenutzten Speicher frei
 - Schlafmodus (im Menü, anfangs aus): entlädt Discord nach 10 Minuten im Hintergrund, nie im Call. Solange Discord schläft, kommen keine Mitteilungen
+- Zeigt wie die normale App, welches Spiel du gerade spielst (braucht Vencord, im Menü abschaltbar)
 - Kann mit Windows im Hintergrund starten (im Menü, anfangs aus)
 - Läuft im Infobereich weiter, wenn das Fenster geschlossen wird
 - Vencord ist eingebaut und lässt sich im Menü „⋯“ ausschalten

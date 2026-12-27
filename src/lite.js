@@ -124,8 +124,25 @@
     return document.querySelector("[class*='panels_'] a[href*='/channels/']");
   }
 
+  // ---------- Erkanntes Spiel: die App meldet es, Discord zeigt es nach seinen eigenen Aktivitätseinstellungen ----------
+  var game = null, sentGame = '0';
+  function sendGame() {
+    var key = (audioButtons().length ? '1' : '0') + (game ? game.id + game.start : '');
+    if (key === sentGame) return;
+    try {
+      window.Vencord.Webpack.Common.FluxDispatcher.dispatch({
+        type: 'LOCAL_ACTIVITY_UPDATE',
+        socketId: 'DiscordLite',
+        pid: game ? game.pid : 0,
+        activity: game ? { application_id: game.id, name: game.name, type: 0, flags: 0, timestamps: { start: game.start } } : null
+      });
+      sentGame = key;
+    } catch (e) { } // Discord oder Vencord noch nicht bereit: nächster Versuch in einer Sekunde
+  }
+
   var lastState = '';
   function report() {
+    sendGame();
     var state = 'voice:' + (audioButtons().length ? 1 : 0) + (hangupButton() || callLink() ? 1 : 0);
     if (state !== lastState) { lastState = state; post(state); }
   }
@@ -140,6 +157,7 @@
       var link = callLink();
       if (link && link.getAttribute('href') !== location.pathname) link.click();
     },
+    game: function (g) { game = g; sendGame(); },
     cmd: function (name) {
       var target = audioButtons()[name === 'mute' ? 0 : 1];
       if (target) target.click();
