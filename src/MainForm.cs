@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -45,6 +46,9 @@ namespace DiscordLite
         private readonly Timer gameTimer = new Timer();
         private Game game;
         private bool searching;
+        private readonly Timer updateTimer = new Timer();
+        private List<Release> updates = new List<Release>();
+        private bool checkingUpdate, updateInstalled;
         private int unread = -1, crashes;
         private FormWindowState lastState = FormWindowState.Normal;
         private Size normalSize;
@@ -102,10 +106,12 @@ namespace DiscordLite
             ramTimer.Tick += delegate { OnRamTick(); };
             gameTimer.Interval = 10000;
             gameTimer.Tick += delegate { FindGame(); };
+            updateTimer.Interval = 20000; // kurz nach dem Start, danach alle 6 Stunden
+            updateTimer.Tick += delegate { updateTimer.Interval = 6 * 60 * 60 * 1000; CheckForUpdate(false); };
             retryTimer.Interval = 5000;
             retryTimer.Tick += delegate { retryTimer.Stop(); if (ready) web.CoreWebView2.Navigate(StartUrl); };
 
-            Load += async delegate { ApplyHotkeys(); ramTimer.Start(); gameTimer.Start(); if (startHidden) BeginInvoke(new Action(HideToTray)); await StartWebAsync(); };
+            Load += async delegate { ApplyHotkeys(); ramTimer.Start(); gameTimer.Start(); updateTimer.Start(); if (startHidden) BeginInvoke(new Action(HideToTray)); await StartWebAsync(); };
             Activated += delegate { inactiveSince = DateTime.MaxValue; };
             Deactivate += delegate { inactiveSince = DateTime.UtcNow; };
             FormClosing += OnClosing;
@@ -271,6 +277,7 @@ namespace DiscordLite
             exiting = true;
             ramTimer.Stop();
             gameTimer.Stop();
+            updateTimer.Stop();
             retryTimer.Stop();
             tray.Visible = false;
             tray.Dispose();
@@ -299,6 +306,7 @@ namespace DiscordLite
             {
                 case "call": case "server": case "all": SetMode(id); break;
                 case "ram": FreeMemory(); break;
+                case "update": ShowUpdate(); break;
                 case "min": WindowState = FormWindowState.Minimized; break;
                 case "close": Close(); break;
                 case "menu":
@@ -330,7 +338,7 @@ namespace DiscordLite
             ToolStripMenuItem vencord = AddItem(m, "Vencord (nach „Neu laden“)", delegate { settings.Vencord = !settings.Vencord; InstallScript(); });
             ToolStripMenuItem gpu = AddItem(m, "Hardware-Beschleunigung (nach Neustart)", delegate { settings.HardwareAcceleration = !settings.HardwareAcceleration; });
             m.Items.Add(new ToolStripSeparator());
-            AddItem(m, "Version " + Assembly.GetExecutingAssembly().GetName().Version.ToString(2), delegate { }).Enabled = false;
+            AddItem(m, "Nach Updates suchen (Version " + Updater.Current.ToString(2) + ")", delegate { CheckForUpdate(true); });
             AddItem(m, "Neu laden", delegate { Reload(); });
             AddItem(m, "Beenden", delegate { Quit(); });
 
@@ -428,6 +436,55 @@ namespace DiscordLite
         {
             Run("window.__dlite && window.__dlite.game(" + (game == null ? "null" :
                 "{id:" + JsString(game.Id) + ",name:" + JsString(game.Name) + ",pid:" + game.Pid + ",start:" + game.StartMs + "}") + ")");
+        }
+
+        // ------------------------------------------------------------------ Update
+
+        private async void CheckForUpdate(bool asked)
+        {
+            if (updateInstalled) { if (asked) ShowUpdate(); return; }
+            if (checkingUpdate) return;
+            checkingUpdate = true;
+            string error = null;
+            try { updates = await Task.Run(new Func<List<Release>>(Updater.FindNewer)); }
+            catch (Exception ex) { error = ex.Message; }
+            checkingUpdate = false;
+            if (exiting || IsDisposed) return;
+            bar.UpdateLabel = updates.Count > 0 ? "Update " + updates[0].Version : null;
+            bar.Relayout();
+            if (!asked) return;
+            ShowWindow();
+            if (error != null) MessageBox.Show(this, "GitHub ist gerade nicht erreichbar.\n\n" + error, "Discord Lite", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            else if (updates.Count > 0) ShowUpdate();
+            else MessageBox.Show(this, "Du hast die neueste Version (" + Updater.Current.ToString(2) + ").", "Discord Lite", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private void ShowUpdate()
+        {
+            if (updateInstalled)
+            {
+                if (bar.InCall && MessageBox.Show(this, "Der Neustart trennt deinen Call. Trotzdem neu starten?", "Discord Lite",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                Restart();
+                return;
+            }
+            if (updates.Count == 0) return;
+            using (UpdateForm f = new UpdateForm(updates, bar.Height / 42f, delegate { return bar.InCall; }))
+            {
+                f.ShowDialog(this);
+                if (!f.Installed) return;
+                updateInstalled = true;
+                bar.UpdateLabel = "Neu starten";
+                bar.Relayout();
+                if (f.RestartNow) Restart();
+            }
+        }
+
+        private void Restart()
+        {
+            try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--nach-update " + Process.GetCurrentProcess().Id) { UseShellExecute = false }); }
+            catch (Exception ex) { MessageBox.Show(this, "Bitte Discord Lite von Hand neu starten.\n\n" + ex.Message, "Discord Lite"); return; }
+            Quit();
         }
 
         // ------------------------------------------------------------------ Speicher

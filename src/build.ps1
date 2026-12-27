@@ -13,7 +13,7 @@ if (-not (Test-Path -LiteralPath $defaults)) { Copy-Item -LiteralPath (Join-Path
 $cscArgs = @(
     '/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/codepage:65001', '/warn:4',
     "/win32icon:$root\DiscordLite.ico", "/out:$Out",
-    '/r:System.dll', '/r:System.Core.dll', '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll', '/r:System.Xml.dll', '/r:System.Runtime.Serialization.dll',
+    '/r:System.dll', '/r:System.Core.dll', '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll', '/r:System.Xml.dll', '/r:System.Xml.Linq.dll', '/r:System.IO.Compression.dll', '/r:System.Runtime.Serialization.dll',
     "/r:$root\Microsoft.Web.WebView2.Core.dll", "/r:$root\Microsoft.Web.WebView2.WinForms.dll",
     "/resource:$src\lite.css,lite.css", "/resource:$src\lite.js,lite.js"
 )

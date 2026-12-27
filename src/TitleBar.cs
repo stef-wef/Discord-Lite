@@ -56,6 +56,7 @@ namespace DiscordLite
         public string Caption = "";
         public string RamText = "– MB", RamDetail = "";
         public Color RamColor = Theme.Green;
+        public string UpdateLabel;
         public bool InCall;
         public bool Maximized;
 
@@ -150,6 +151,15 @@ namespace DiscordLite
                 : "Verfügbar, sobald du in einem Sprachkanal bist (Alt+1)", left + S(3), py + S(2), sw, pill - S(4));
             Add("server", "\uE8BD", "Server", "Server, Kanäle und Chat, ohne Beiwerk (Alt+2)", left + S(3) + sw, py + S(2), sw, pill - S(4));
             Add("all", "\uE8A9", "Alles", "Zusätzlich Mitgliederliste, Suche, Posteingang und Events (Alt+3)", left + S(3) + sw * 2, py + S(2), sw, pill - S(4));
+
+            if (UpdateLabel != null)
+            {
+                // Bei wenig Platz bleibt nur das Symbol
+                bool full = x - S(112) - S(16) > segment.Right;
+                int uw = full ? S(112) : S(30);
+                x -= uw + S(8);
+                Add("update", "\uE896", full ? UpdateLabel : null, "Neue Version: Änderungen ansehen und installieren", x, py, uw, pill);
+            }
 
             int rw = S(86);
             if (x - rw - S(16) > segment.Right)
@@ -257,6 +267,16 @@ namespace DiscordLite
                     TextRenderer.DrawText(g, i.Label, boldFont, new Rectangle(start + S(20), i.Bounds.Y, text + 2, i.Bounds.Height), fore, center);
                     if (i.Id == "call" && InCall)
                         using (SolidBrush b = new SolidBrush(Theme.Green)) g.FillEllipse(b, i.Bounds.Right - S(12), i.Bounds.Y + S(4), S(6), S(6));
+                }
+                else if (i.Id == "update")
+                {
+                    Theme.Fill(g, i.Bounds, S(9), hot ? Color.FromArgb(112, 125, 255) : Theme.Accent);
+                    if (i.Label == null) TextRenderer.DrawText(g, i.Glyph, tabFont, i.Bounds, Color.White, center);
+                    else
+                    {
+                        TextRenderer.DrawText(g, i.Glyph, tabFont, new Rectangle(i.Bounds.X + S(8), i.Bounds.Y, S(18), i.Bounds.Height), Color.White, center);
+                        TextRenderer.DrawText(g, i.Label, boldFont, Rectangle.FromLTRB(i.Bounds.X + S(26), i.Bounds.Y, i.Bounds.Right - S(6), i.Bounds.Bottom), Color.White, center);
+                    }
                 }
                 else if (i.Id == "ram")
                 {

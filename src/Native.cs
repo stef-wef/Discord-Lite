@@ -30,6 +30,8 @@ namespace DiscordLite
         [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int pid);
         [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr hWnd, int attr, ref int value, int size);
 
+        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] public static extern int SetWindowTheme(IntPtr hWnd, string app, string ids);
+
         public static int ResizeBorder { get { return GetSystemMetrics(33) + GetSystemMetrics(92); } }
 
         // ---------- Anzahl ungelesener Erwähnungen auf dem Taskleistensymbol ----------

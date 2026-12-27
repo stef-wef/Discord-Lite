@@ -17,17 +17,28 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           $ErrorActionPreference = 'Stop'
+          $version = $env:TAG.TrimStart('v')
+          # Aenderungen dieser Version aus CHANGELOG.md; die App zeigt alles vor "## Installation" im Update-Fenster.
+          $log = (Get-Content CHANGELOG.md -Raw -Encoding utf8) -replace "`r", ''
+          $changes = [regex]::Match($log, '(?ms)^## ' + [regex]::Escape($version) + '[ \t]*\n(.*?)(?=^## |\z)').Groups[1].Value.Trim()
+          if (-not $changes) { throw "In CHANGELOG.md fehlt der Abschnitt '## $version'." }
           ./src/build.ps1
+          # Sonst wuerde die App dasselbe Update immer wieder anbieten.
+          $built = (Get-Item DiscordLite.exe).VersionInfo.FileVersion
+          if ("$built." -notlike "$version.*") { throw "Tag $env:TAG passt nicht zur Version $built in Program.cs." }
           New-Item -ItemType Directory 'paket/Discord Lite' | Out-Null
           Copy-Item DiscordLite.exe, DiscordLite.ico, *.dll, WebView2.LICENSE.txt, README.md, vencord 'paket/Discord Lite' -Recurse
           Compress-Archive 'paket/Discord Lite' DiscordLite.zip
-          @'
+          $install = @'
+          ## Installation
+
           `DiscordLite.zip` herunterladen, ganz entpacken und `DiscordLite.exe` starten. Benötigt Windows 10 oder 11 (64 Bit) mit der WebView2-Laufzeit.
 
           Die App ist nicht signiert, deshalb kann Windows beim ersten Start warnen.
 
           Enthält den unveränderten Web-Build von [Vencord](https://github.com/Vendicated/Vencord) (GPL-3.0). Veränderte Discord-Clients verstossen gegen die Nutzungsbedingungen von Discord, die Nutzung geschieht auf eigenes Risiko.
-          '@ | Out-File notes.md -Encoding utf8
+          '@
+          "$changes`n`n$install" | Out-File notes.md -Encoding utf8
           # Gibt es den Release schon, wird nur die Datei ersetzt.
           $tags = gh release list --json tagName --jq '.[].tagName'
           if ($LASTEXITCODE -ne 0) { throw 'Releases nicht lesbar.' }

@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Discord Lite")]
 [assembly: AssemblyProduct("Discord Lite")]
-[assembly: AssemblyVersion("2.3.0.0")]
+[assembly: AssemblyVersion("2.4.0.0")]
 
 namespace DiscordLite
 {
@@ -21,6 +21,8 @@ namespace DiscordLite
         [STAThread]
         private static void Main(string[] args)
         {
+            int after = Array.IndexOf(args, "--nach-update");
+            if (after >= 0 && after + 1 < args.Length) WaitForExit(args[after + 1]);
             int showMessage = Native.RegisterWindowMessage(InstanceName + ".Show");
             bool first;
             using (Mutex mutex = new Mutex(true, InstanceName, out first))
@@ -37,10 +39,18 @@ namespace DiscordLite
                 Application.SetCompatibleTextRenderingDefault(false);
 #if !TEST
                 if (!CloseOldVersion()) return;
-                try { System.IO.File.Delete(Application.ExecutablePath + ".alt"); } catch { } // Rest vom letzten Update
 #endif
+                Updater.DeleteOldFiles();
                 Application.Run(new MainForm(showMessage, Array.IndexOf(args, "--tray") >= 0));
             }
+        }
+
+        /// <summary>Nach einem Update: warten, bis die alte Version ganz beendet ist.</summary>
+        private static void WaitForExit(string id)
+        {
+            int pid;
+            if (!int.TryParse(id, out pid)) return;
+            try { using (Process p = Process.GetProcessById(pid)) p.WaitForExit(20000); } catch { } // schon beendet
         }
 
 #if !TEST

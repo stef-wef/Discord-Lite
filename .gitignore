@@ -5,6 +5,7 @@
 !/.gitattributes
 !/.github/
 !/README.md
+!/CHANGELOG.md
 !/DiscordLite.ico
 !/Microsoft.Web.WebView2.Core.dll
 !/Microsoft.Web.WebView2.WinForms.dll

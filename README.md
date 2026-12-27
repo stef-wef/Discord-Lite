@@ -12,13 +12,14 @@ Dies ist kein offizielles Produkt von Discord.
 - Gibt im Leerlauf ungenutzten Speicher frei
 - Schlafmodus (im Menü, anfangs aus): entlädt Discord nach 10 Minuten im Hintergrund, nie im Call. Solange Discord schläft, kommen keine Mitteilungen
 - Zeigt wie die normale App, welches Spiel du gerade spielst (braucht Vencord, im Menü abschaltbar)
+- Meldet neue Versionen mit einem Knopf in der Leiste, zeigt die Änderungen und installiert sie auf Klick
 - Kann mit Windows im Hintergrund starten (im Menü, anfangs aus)
 - Läuft im Infobereich weiter, wenn das Fenster geschlossen wird
 - Vencord ist eingebaut und lässt sich im Menü „⋯“ ausschalten
 
 ## Herunterladen
 
-[DiscordLite.zip herunterladen](https://github.com/stef-wef/Discord-Lite/releases/latest/download/DiscordLite.zip), ganz entpacken und `DiscordLite.exe` starten. Du brauchst Windows 10 oder 11 (64 Bit) mit der WebView2-Laufzeit. Die App ist nicht signiert, deshalb kann Windows beim ersten Start warnen.
+[DiscordLite.zip herunterladen](https://github.com/stef-wef/Discord-Lite/releases/latest/download/DiscordLite.zip), ganz entpacken und `DiscordLite.exe` starten. Du brauchst Windows 10 oder 11 (64 Bit) mit der WebView2-Laufzeit. Die App ist nicht signiert, deshalb kann Windows beim ersten Start warnen. Ab Version 2.4 aktualisiert sich die App auf Klick selbst, was neu ist steht in [CHANGELOG.md](CHANGELOG.md).
 
 ## Selbst bauen
 
