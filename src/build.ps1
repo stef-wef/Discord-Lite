@@ -10,12 +10,14 @@ if (-not $Out) { $Out = Join-Path $root 'DiscordLite.exe' }
 $defaults = Join-Path $root 'vencord\startwerte.json'
 if (-not (Test-Path -LiteralPath $defaults)) { Copy-Item -LiteralPath (Join-Path $root 'vencord\startwerte.beispiel.json') $defaults }
 
+$wpf = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF"
 $cscArgs = @(
     '/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/codepage:65001', '/warn:4',
     "/win32icon:$root\DiscordLite.ico", "/out:$Out",
     '/r:System.dll', '/r:System.Core.dll', '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll', '/r:System.Xml.dll', '/r:System.Xml.Linq.dll', '/r:System.IO.Compression.dll', '/r:System.Runtime.Serialization.dll',
+    "/r:$wpf\UIAutomationClient.dll", "/r:$wpf\UIAutomationTypes.dll", "/r:$wpf\WindowsBase.dll",
     "/r:$root\Microsoft.Web.WebView2.Core.dll", "/r:$root\Microsoft.Web.WebView2.WinForms.dll",
-    "/resource:$src\lite.css,lite.css", "/resource:$src\lite.js,lite.js"
+    "/resource:$src\lite.css,lite.css", "/resource:$src\lite.js,lite.js", "/resource:$src\share.js,share.js"
 )
 if ($Test) { $cscArgs += '/define:TEST' }
 $cscArgs += (Get-ChildItem $src -Filter *.cs | ForEach-Object { $_.FullName })

@@ -666,6 +666,7 @@ namespace DiscordLite
 
             ready = true;
             ApplyMemoryLevel();
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadResource("share.js")); // vor Vencord
             await InstallScriptAsync();
             core.Navigate(StartUrl);
         }
@@ -764,6 +765,8 @@ namespace DiscordLite
             string msg;
             try { msg = e.TryGetWebMessageAsString(); } catch { return; }
             if (msg == "mode:call" || msg == "mode:server" || msg == "mode:all") { SetMode(msg.Substring(5)); return; }
+            if (msg == "share:1") { ShareAudio.Begin(web.Handle); return; }
+            if (msg == "share:0") { ShareAudio.End(); return; }
             if (msg == null || !Regex.IsMatch(msg, "^voice:[01]{2}$")) return;
             bar.InCall = msg[7] == '1';
             bar.Relayout();

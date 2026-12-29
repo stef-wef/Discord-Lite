@@ -2,6 +2,11 @@
 
 Der Abschnitt einer Version erscheint automatisch im Release und im Update-Fenster der App.
 
+## 2.5
+
+- Beim Streamen hören deine Freunde jetzt auch den Ton: bei einem Fenster nur den des Spiels, beim ganzen Bildschirm alles ausser Discord selbst
+- Der Tonschalter im Auswahlfenster ist dafür von Anfang an eingeschaltet, du kannst ihn dort ausschalten
+
 ## 2.4
 
 - Neu: Update-Knopf oben in der Leiste, sobald es eine neue Version gibt
